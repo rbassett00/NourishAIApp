@@ -3,10 +3,13 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Prototype: AI preconception nutrition companion (12-week prep before trying to conceive)",
+  "description": "AI preconception nutrition companion: chat food logging, nutrient tracking and a food calendar",
   "scripts": {
     "start": "node server/server.js",
-    "test": "node --test tests/logic.test.js"
+    "test": "node --test tests/logic.test.js",
+    "cost": "node scripts/cost-report.js"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

@@ -1,6 +1,7 @@
 // Provider adapter. This is the ONLY module that talks to the model provider.
 // Swap the implementation here (e.g. Vercel AI SDK, LiteLLM) without touching app logic.
 import { config } from './config.js';
+import { recordUsage } from './usage.js';
 
 const OPENAI_URL = 'https://api.openai.com/v1';
 
@@ -9,7 +10,9 @@ function headers(extra = {}) {
   return { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, ...extra };
 }
 
-async function post(path, body) {
+/** POST to OpenAI and record the call's token usage (numbers only) for the cost report. */
+async function post(path, body, meta = {}) {
+  const t0 = Date.now();
   const res = await fetch(`${OPENAI_URL}${path}`, {
     method: 'POST',
     headers: headers({ 'Content-Type': 'application/json' }),
@@ -17,6 +20,7 @@ async function post(path, body) {
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json?.error?.message || `OpenAI error ${res.status}`);
+  await recordUsage({ ...meta, model: json.model || body.model, usage: json.usage, output: json.output, ms: Date.now() - t0 });
   return json;
 }
 
@@ -24,7 +28,7 @@ async function post(path, body) {
  * One model turn with function tools. Returns the raw output items so the client
  * can run tool handlers on-device and send results back.
  */
-export async function chat({ instructions, input, tools }) {
+export async function chat({ instructions, input, tools }, meta = {}) {
   const body = {
     model: config.OPENAI_CHAT_MODEL,
     instructions,
@@ -34,18 +38,18 @@ export async function chat({ instructions, input, tools }) {
     include: ['reasoning.encrypted_content'], // needed to pass reasoning back when store=false
   };
   if (config.OPENAI_REASONING_EFFORT) body.reasoning = { effort: config.OPENAI_REASONING_EFFORT };
-  const res = await post('/responses', body);
+  const res = await post('/responses', body, { endpoint: 'chat', ...meta });
   return { output: res.output, model: res.model };
 }
 
 /** Cheap single-shot summary (nightly / weekly pattern jobs). */
-export async function summarize(instructions, text) {
+export async function summarize(instructions, text, meta = {}) {
   const res = await post('/responses', {
     model: config.OPENAI_SUMMARY_MODEL,
     instructions,
     input: text,
     store: false,
-  });
+  }, { endpoint: 'summary', ...meta });
   const out = (res.output || [])
     .filter((o) => o.type === 'message')
     .flatMap((o) => o.content || [])
@@ -89,7 +93,7 @@ Homemade and generic dishes (rosé pasta, chicken curry, stir-fry, casserole, "l
 Never include calories or energy. Set found=false ONLY when you cannot tell what the food is at all (gibberish, a non-food, or an unknown brand name with no description).`;
 
 /** Web lookup for a food missing from the local database. Returns structured, cited nutrients. */
-export async function searchFood(query, portion) {
+export async function searchFood(query, portion, meta = {}) {
   const res = await post('/responses', {
     model: config.OPENAI_SEARCH_MODEL,
     instructions: FOOD_SEARCH_INSTRUCTIONS,
@@ -97,7 +101,7 @@ export async function searchFood(query, portion) {
     tools: [{ type: 'web_search' }],
     text: { format: { type: 'json_schema', name: 'food_nutrition', strict: true, schema: FOOD_SCHEMA } },
     store: false,
-  });
+  }, { endpoint: 'food-search', ...meta });
   const message = (res.output || []).find((o) => o.type === 'message');
   const content = (message?.content || []).find((c) => c.type === 'output_text');
   if (!content) throw new Error('No result from web lookup');
@@ -110,13 +114,15 @@ export async function searchFood(query, portion) {
 }
 
 /** Speech-to-text. `audio` is a Buffer, `mime` its content type. */
-export async function transcribe(audio, mime) {
+export async function transcribe(audio, mime, meta = {}) {
   const ext = mime.includes('mp4') ? 'mp4' : mime.includes('ogg') ? 'ogg' : mime.includes('wav') ? 'wav' : 'webm';
   const form = new FormData();
   form.append('model', config.OPENAI_TRANSCRIBE_MODEL);
   form.append('file', new Blob([audio], { type: mime }), `audio.${ext}`);
+  const t0 = Date.now();
   const res = await fetch(`${OPENAI_URL}/audio/transcriptions`, { method: 'POST', headers: headers(), body: form });
   const json = await res.json();
   if (!res.ok) throw new Error(json?.error?.message || `OpenAI error ${res.status}`);
+  await recordUsage({ endpoint: 'transcribe', ...meta, model: config.OPENAI_TRANSCRIBE_MODEL, usage: json.usage, ms: Date.now() - t0 });
   return json.text || '';
 }

@@ -35,10 +35,12 @@ function commit(fn, opts = {}) {
 }
 
 // ---------- API ----------
+let currentTurn = null; // id of the chat message being answered; tags model calls for the cost report
+
 async function api(path, body, raw) {
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
-    headers: { 'X-Device-Id': state.deviceId, ...(raw ? { 'Content-Type': raw } : body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { 'X-Device-Id': state.deviceId, ...(currentTurn ? { 'X-Turn-Id': currentTurn } : {}), ...(raw ? { 'Content-Type': raw } : body ? { 'Content-Type': 'application/json' } : {}) },
     body: raw ? body : body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
@@ -68,7 +70,7 @@ const handlers = createToolHandlers({
     showSafety: (kind) => commit((s) => s.chat.push({ id: uid(), role: 'safety', kind: SAFETY_CARDS[kind] ? kind : 'medical', ts: Date.now() })),
   },
 });
-const chat = createChat({ getState: () => state, commit, handlers, api, onBusy: (b) => { ui.busy = b; render(); } });
+const chat = createChat({ getState: () => state, commit, handlers, api, onBusy: (b) => { ui.busy = b; render(); }, onTurn: (id) => { currentTurn = id; } });
 
 function sanitizeConvo() {
   // A reload can leave a tool call without its result (e.g. an unanswered confirmation card).

@@ -7,7 +7,7 @@ import { canonical } from './matching.js';
 const MAX_STEPS = 10;
 const MAX_ITEMS = 60;
 
-export function createChat({ getState, commit, handlers, api, onBusy }) {
+export function createChat({ getState, commit, handlers, api, onBusy, onTurn = () => {} }) {
   /** Keep the tail of the conversation, always starting at a user message so tool pairs stay intact. */
   function trimmed(convo) {
     if (convo.length <= MAX_ITEMS) return convo;
@@ -43,6 +43,7 @@ export function createChat({ getState, commit, handlers, api, onBusy }) {
     }
 
     commit((s) => s.convo.push({ role: 'user', content: text }));
+    onTurn(messageId); // every model call until this message is answered is tagged with its id (cost report)
     onBusy(true);
     let recommended = false;
     try {
@@ -86,6 +87,7 @@ export function createChat({ getState, commit, handlers, api, onBusy }) {
         if (lastUser >= 0) s.convo = s.convo.slice(0, lastUser);
       });
     } finally {
+      onTurn(null);
       onBusy(false);
     }
   }

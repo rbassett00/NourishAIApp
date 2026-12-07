@@ -357,3 +357,30 @@ test('tool schemas are strict and every tool has a handler', async () => {
     check(t.parameters, t.name);
   }
 });
+
+// ---------- Cost report: usage logging ----------
+test('usage rows record numbers only and cost is computed from the price table', async () => {
+  const { usageRow, rowCost, groupByTurn, cleanTurnId, priceFor } = await import('../server/usage.js');
+  const pricing = JSON.parse(readFileSync(new URL('../pricing.json', import.meta.url)));
+  const row = usageRow({
+    endpoint: 'chat', turn: 'abc123', model: 'gpt-5.5-2026-11-01', ms: 900,
+    usage: { input_tokens: 10000, input_tokens_details: { cached_tokens: 8000 }, output_tokens: 500, output_tokens_details: { reasoning_tokens: 200 } },
+    output: [{ type: 'function_call', arguments: '{"query":"eggs"}' }, { type: 'message', content: [{ text: 'secret meal text' }] }],
+  });
+  assert.deepEqual(Object.keys(row).sort(), ['audio_input_tokens', 'cached_input_tokens', 'endpoint', 'input_tokens', 'model', 'ms', 'output_tokens', 'reasoning_tokens', 'ts', 'turn', 'web_searches'].sort());
+  assert.ok(!JSON.stringify(row).includes('secret') && !JSON.stringify(row).includes('eggs'), 'no message text is logged');
+  assert.equal(priceFor(row.model, pricing.models).input, 5, 'dated snapshot matches its base model');
+  // 2,000 uncached x $5 + 8,000 cached x $0.50 + 500 output x $30, per 1M
+  assert.ok(Math.abs(rowCost(row, pricing.models) - (0.01 + 0.004 + 0.015)) < 1e-9);
+
+  const search = usageRow({ endpoint: 'food-search', turn: 'abc123', model: 'gpt-5.4-mini', usage: { input_tokens: 4000, output_tokens: 300 }, output: [{ type: 'web_search_call' }, { type: 'web_search_call' }, { type: 'message' }] });
+  assert.equal(search.web_searches, 2);
+  assert.equal(rowCost(search, pricing.models, null), null, 'unpriced web search -> no made-up cost');
+  assert.ok(Math.abs(rowCost(search, pricing.models, pricing.web_search_per_1k_calls) - (0.003 + 0.00135 + 0.02)) < 1e-9);
+  assert.equal(rowCost({ ...row, model: 'some-other-model' }, pricing.models), null);
+
+  const turns = groupByTurn([row, search, usageRow({ endpoint: 'summary', model: 'gpt-5.4-mini', usage: { input_tokens: 1, output_tokens: 1 } })]);
+  assert.deepEqual(turns.map((t) => [t.turn, t.calls, t.chat_rounds, t.web_searches]), [['abc123', 2, 1, 2], ['background', 1, 0, 0]]);
+  assert.equal(cleanTurnId('k3j4h5'), 'k3j4h5');
+  assert.equal(cleanTurnId('../etc/passwd'), null);
+});

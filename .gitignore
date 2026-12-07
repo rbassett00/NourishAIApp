@@ -9,3 +9,6 @@ Thumbs.db
 
 # Docs are kept out of the repo for now
 *.md
+
+# Local token-usage log (numbers only) for the cost report
+usage/

@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { chat, searchFood, summarize, transcribe } from './llm.js';
 import { SYSTEM_PROMPT, TOOLS } from './prompt.js';
+import { cleanTurnId } from './usage.js';
+
+// Which chat message a model call belongs to, so the cost report can add up a whole message.
+const turnOf = (req) => ({ turn: cleanTurnId(req.headers['x-turn-id']) });
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MIME = {
@@ -55,7 +59,7 @@ const routes = {
   'POST /api/chat': async (req) => {
     const { input } = JSON.parse(await readBody(req));
     if (!Array.isArray(input)) throw Object.assign(new Error('input must be an array'), { status: 400 });
-    return chat({ instructions: SYSTEM_PROMPT, input, tools: TOOLS });
+    return chat({ instructions: SYSTEM_PROMPT, input, tools: TOOLS }, turnOf(req));
   },
 
   'POST /api/summarize': async (req) => {
@@ -63,6 +67,7 @@ const routes = {
     const summary = await summarize(
       'You write the weekly pattern note for a preconception nutrition app. Given daily nutrient percentages, write 1-2 short, neutral sentences that only describe what happened (which nutrients were met most often, which were lowest). Do NOT give advice, food ideas, or suggestions. Never mention calories or weight. Plain text.',
       String(text).slice(0, 8000),
+      turnOf(req),
     );
     return { summary };
   },
@@ -70,12 +75,12 @@ const routes = {
   'POST /api/food-search': async (req) => {
     const { query, portion } = JSON.parse(await readBody(req));
     if (!query || String(query).length > 200) throw Object.assign(new Error('query required'), { status: 400 });
-    return searchFood(String(query), portion ? String(portion).slice(0, 100) : null);
+    return searchFood(String(query), portion ? String(portion).slice(0, 100) : null, turnOf(req));
   },
 
   'POST /api/transcribe': async (req) => {
     const audio = await readBody(req);
-    return { text: await transcribe(audio, req.headers['content-type'] || 'audio/webm') };
+    return { text: await transcribe(audio, req.headers['content-type'] || 'audio/webm', turnOf(req)) };
   },
 };
 
