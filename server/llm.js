@@ -112,17 +112,3 @@ export async function searchFood(query, portion, meta = {}) {
   result.sources = [...cited, ...result.sources].filter((s) => /^https?:\/\//.test(s.url) && !seen.has(s.url) && seen.add(s.url)).slice(0, 3);
   return result;
 }
-
-/** Speech-to-text. `audio` is a Buffer, `mime` its content type. */
-export async function transcribe(audio, mime, meta = {}) {
-  const ext = mime.includes('mp4') ? 'mp4' : mime.includes('ogg') ? 'ogg' : mime.includes('wav') ? 'wav' : 'webm';
-  const form = new FormData();
-  form.append('model', config.OPENAI_TRANSCRIBE_MODEL);
-  form.append('file', new Blob([audio], { type: mime }), `audio.${ext}`);
-  const t0 = Date.now();
-  const res = await fetch(`${OPENAI_URL}/audio/transcriptions`, { method: 'POST', headers: headers(), body: form });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json?.error?.message || `OpenAI error ${res.status}`);
-  await recordUsage({ endpoint: 'transcribe', ...meta, model: config.OPENAI_TRANSCRIBE_MODEL, usage: json.usage, ms: Date.now() - t0 });
-  return json.text || '';
-}

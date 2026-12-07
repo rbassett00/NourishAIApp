@@ -84,7 +84,6 @@ main.chat-main { padding-bottom: calc(var(--tabbar-h) + var(--composer-h) + 16px
 .composer input:focus { border-color: var(--accent); }
 .icon-btn { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; color: var(--ink-2); }
 .icon-btn.send { background: var(--accent); color: #fff; border-color: var(--accent); }
-.icon-btn.recording { background: var(--red); color: #fff; border-color: var(--red); animation: pulse 1.2s infinite; }
 .icon-btn:disabled { opacity: .5; }
 @keyframes pulse { 50% { opacity: .65; } }
 

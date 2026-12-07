@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
-import { chat, searchFood, summarize, transcribe } from './llm.js';
+import { chat, searchFood, summarize } from './llm.js';
 import { SYSTEM_PROMPT, TOOLS } from './prompt.js';
 import { cleanTurnId } from './usage.js';
 
@@ -78,10 +78,6 @@ const routes = {
     return searchFood(String(query), portion ? String(portion).slice(0, 100) : null, turnOf(req));
   },
 
-  'POST /api/transcribe': async (req) => {
-    const audio = await readBody(req);
-    return { text: await transcribe(audio, req.headers['content-type'] || 'audio/webm', turnOf(req)) };
-  },
 };
 
 async function serveStatic(req, res) {

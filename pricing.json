@@ -1,11 +1,18 @@
 {
   "checked_on": "2026-12-07",
   "source": "https://developers.openai.com/api/docs/pricing (Standard tier)",
-  "notes": "USD per 1M tokens. gpt-5.5 rates are for prompts under 272K tokens. The transcription table lists one input and one output rate with no audio/text split, so audio input uses the input rate. Web search is the Responses API web_search tool: $10 per 1,000 calls plus search content tokens at the model's rates, which already appear in input_tokens.",
+  "notes": "USD per 1M tokens. gpt-5.5 rates are for prompts under 272K tokens. Web search is the Responses API web_search tool: $10 per 1,000 calls plus search content tokens at the model's rates, which already appear in input_tokens.",
   "models": {
-    "gpt-5.5": { "input": 5.00, "cached_input": 0.50, "output": 30.00 },
-    "gpt-5.4-mini": { "input": 0.75, "cached_input": 0.075, "output": 4.50 },
-    "gpt-4o-mini-transcribe": { "input": 1.25, "audio_input": 1.25, "output": 5.00 }
+    "gpt-5.5": {
+      "input": 5,
+      "cached_input": 0.5,
+      "output": 30
+    },
+    "gpt-5.4-mini": {
+      "input": 0.75,
+      "cached_input": 0.075,
+      "output": 4.5
+    }
   },
-  "web_search_per_1k_calls": 10.00
+  "web_search_per_1k_calls": 10
 }

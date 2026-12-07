@@ -367,7 +367,7 @@ test('usage rows record numbers only and cost is computed from the price table',
     usage: { input_tokens: 10000, input_tokens_details: { cached_tokens: 8000 }, output_tokens: 500, output_tokens_details: { reasoning_tokens: 200 } },
     output: [{ type: 'function_call', arguments: '{"query":"eggs"}' }, { type: 'message', content: [{ text: 'secret meal text' }] }],
   });
-  assert.deepEqual(Object.keys(row).sort(), ['audio_input_tokens', 'cached_input_tokens', 'endpoint', 'input_tokens', 'model', 'ms', 'output_tokens', 'reasoning_tokens', 'ts', 'turn', 'web_searches'].sort());
+  assert.deepEqual(Object.keys(row).sort(), ['cached_input_tokens', 'endpoint', 'input_tokens', 'model', 'ms', 'output_tokens', 'reasoning_tokens', 'ts', 'turn', 'web_searches'].sort());
   assert.ok(!JSON.stringify(row).includes('secret') && !JSON.stringify(row).includes('eggs'), 'no message text is logged');
   assert.equal(priceFor(row.model, pricing.models).input, 5, 'dated snapshot matches its base model');
   // 2,000 uncached x $5 + 8,000 cached x $0.50 + 500 output x $30, per 1M

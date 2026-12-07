@@ -17,7 +17,7 @@ sanitizeConvo();
 
 const ui = {
   tab: 'chat', foodView: 'day', foodDate: localISO(), calMonth: localISO().slice(0, 7),
-  overlay: null, busy: false, recording: false, ai: null,
+  overlay: null, busy: false, ai: null,
   ob: null, obErrors: {},
 };
 const pending = new Map(); // confirmation-card id -> resolver
@@ -37,11 +37,11 @@ function commit(fn, opts = {}) {
 // ---------- API ----------
 let currentTurn = null; // id of the chat message being answered; tags model calls for the cost report
 
-async function api(path, body, raw) {
+async function api(path, body) {
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
-    headers: { 'X-Device-Id': state.deviceId, ...(currentTurn ? { 'X-Turn-Id': currentTurn } : {}), ...(raw ? { 'Content-Type': raw } : body ? { 'Content-Type': 'application/json' } : {}) },
-    body: raw ? body : body ? JSON.stringify(body) : undefined,
+    headers: { 'X-Device-Id': state.deviceId, ...(currentTurn ? { 'X-Turn-Id': currentTurn } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
@@ -113,7 +113,6 @@ function render() {
 
   $('#composer').hidden = ui.tab !== 'chat';
   $('#send').disabled = ui.busy;
-  $('#mic').classList.toggle('recording', ui.recording);
   const ql = $('#quicklog');
   ql.hidden = ui.tab === 'chat';
   ql.innerHTML = `${ICONS.chat.replace('<svg', '<svg width="18" height="18"')} ${ui.tab === 'food' ? 'Log food…' : 'Ask the assistant…'}`;
@@ -761,40 +760,6 @@ $('#composer').addEventListener('submit', (ev) => {
   input.value = '';
   input.placeholder = 'Tell me what you ate, or ask a question…';
   sendMessage(text);
-});
-
-// Voice: record -> server transcription -> handled like a typed message.
-let recorder = null;
-$('#mic').addEventListener('click', async () => {
-  if (recorder) { recorder.stop(); return; }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const chunks = [];
-    recorder = new MediaRecorder(stream);
-    recorder.ondataavailable = (e) => chunks.push(e.data);
-    recorder.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
-      recorder = null;
-      ui.recording = false;
-      ui.busy = true;
-      render();
-      try {
-        const blob = new Blob(chunks, { type: chunks[0]?.type || 'audio/webm' });
-        const { text } = await api('/api/transcribe', blob, blob.type);
-        ui.busy = false;
-        if (text) sendMessage(text); else render();
-      } catch (err) {
-        ui.busy = false;
-        toast(`Voice failed: ${err.message}`);
-        render();
-      }
-    };
-    recorder.start();
-    ui.recording = true;
-    render();
-  } catch {
-    toast('Microphone not available');
-  }
 });
 
 // ---------- Memory jobs (daily summaries on open, weekly AI pattern note: observations only) ----------
